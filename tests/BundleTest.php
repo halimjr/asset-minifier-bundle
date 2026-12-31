@@ -55,4 +55,19 @@ class BundleTest extends TestCase
             $container->get(\HalimJr\AssetMinifierBundle\Compiler\EsbuildCompiler::class)
         );
     }
+
+    public function testTargetConfiguration(): void
+    {
+        $processor = new \Symfony\Component\Config\Definition\Processor();
+        $process = static fn (mixed $target) => $processor->processConfiguration(
+            new \HalimJr\AssetMinifierBundle\DependencyInjection\Configuration(),
+            [['target' => $target]]
+        )['target'];
+
+        $this->assertNull($process(null));
+        $this->assertSame('es2020,safari14.1', $process('es2020,safari14.1'));
+
+        $this->expectException(\Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class);
+        $process('es2020 --outfile=x');
+    }
 }

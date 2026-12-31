@@ -91,7 +91,7 @@ class EsbuildCompilerTest extends TestCase
         $binary->method('getPath')->willReturn('/nonexistent/esbuild');
         $binary->expects($this->once())->method('download');
 
-        $compiler = new EsbuildCompiler($binary, debug: false);
+        $compiler = new EsbuildCompiler($binary);
         $compiler->compile('x', $this->asset('app/main.js'), $this->createStub(AssetMapperInterface::class));
     }
 
@@ -102,7 +102,7 @@ class EsbuildCompilerTest extends TestCase
         $binary->method('getPath')->willReturn('/nonexistent/esbuild');
         $binary->expects($this->never())->method('download');
 
-        $compiler = new EsbuildCompiler($binary, debug: false);
+        $compiler = new EsbuildCompiler($binary);
         $compiler->compile('x', $this->asset('app/main.js'), $this->createStub(AssetMapperInterface::class));
     }
 
@@ -113,7 +113,7 @@ class EsbuildCompilerTest extends TestCase
         $binary->method('getPath')->willReturn('/nonexistent/esbuild');
         $binary->expects($this->once())->method('download');
 
-        $compiler = new EsbuildCompiler($binary, debug: false);
+        $compiler = new EsbuildCompiler($binary);
         $asset  = $this->asset('app/main.js');
         $mapper = $this->createStub(AssetMapperInterface::class);
 
@@ -126,7 +126,7 @@ class EsbuildCompilerTest extends TestCase
 
     public function testReturnsOriginalContentOnProcessFailure(): void
     {
-        $compiler = new EsbuildCompiler($this->binaryStub(), debug: false);
+        $compiler = new EsbuildCompiler($this->binaryStub());
         $content  = 'console.log("hello")';
 
         $result = $compiler->compile(
@@ -138,14 +138,14 @@ class EsbuildCompilerTest extends TestCase
         $this->assertSame($content, $result);
     }
 
-    public function testLogsWarningAndReturnsOriginalContentInDebugModeOnProcessFailure(): void
+    public function testLogsWarningAndReturnsOriginalContentOnProcessFailure(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
             ->method('warning')
             ->with($this->stringContains('esbuild could not minify "/project/assets/app/main.js"'));
 
-        $compiler = new EsbuildCompiler($this->binaryStub(), debug: true, logger: $logger);
+        $compiler = new EsbuildCompiler($this->binaryStub(), logger: $logger);
 
         $result = $compiler->compile(
             'console.log(1)',

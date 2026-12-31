@@ -4,30 +4,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly, so new advisories are noticed without a push.
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }} / Symfony ${{ matrix.symfony }}
-    runs-on: ubuntu-latest
+    name: PHP ${{ matrix.php }} / Symfony ${{ matrix.symfony }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+
+    defaults:
+      run:
+        shell: bash
 
     strategy:
       fail-fast: false
       matrix:
+        os: ['ubuntu-latest']
         php: ['8.1', '8.2', '8.3', '8.4', '8.5']
-        symfony: ['6.4', '7.4', '8.1']
+        symfony: ['6.4', '7.4', '8.2']
         exclude:
           # Symfony 7.4 requires PHP 8.2+, Symfony 8.x requires PHP 8.4+.
           - php: '8.1'
             symfony: '7.4'
           - php: '8.1'
-            symfony: '8.1'
+            symfony: '8.2'
           - php: '8.2'
-            symfony: '8.1'
+            symfony: '8.2'
           - php: '8.3'
-            symfony: '8.1'
+            symfony: '8.2'
+        include:
+          # Windows starts esbuild differently, see EsbuildRunner.
+          - os: 'windows-latest'
+            php: '8.4'
+            symfony: '7.4'
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

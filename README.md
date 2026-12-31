@@ -20,7 +20,7 @@ No `package.json`. No `node_modules`. No extra tooling to maintain.
 ## Requirements
 
 - PHP 8.1+
-- `ext-phar` and `ext-zlib` (enabled by default in standard PHP builds)
+- `ext-openssl`, `ext-phar` and `ext-zlib` (enabled by default in standard PHP builds)
 - Symfony 6.3, 7.x, or 8.x with `symfony/asset-mapper`
 
 ## Installation
@@ -59,10 +59,11 @@ Minification includes whitespace removal, comment stripping, and identifier mang
 
 The bundle registers a compiler with Symfony Asset Mapper's pipeline via `AssetCompilerInterface`. During compilation, each JS and CSS file is piped through esbuild, which performs:
 
-**JavaScript** (`--minify --format=esm`):
+**JavaScript** (`--minify`):
 - Whitespace and comment removal
-- Identifier mangling — local variable names are shortened to single characters
+- Identifier mangling — local variable names are shortened to single characters. Global functions and variables in classic (non-module) scripts keep their names, so inline handlers and UMD libraries keep working
 - Dead-code elimination — unreachable branches are removed
+- Non-English text (e.g. `বাংলা`) is kept as is instead of being turned into longer `\u` escapes
 
 **CSS** (`--minify --supported:hex-rgba=false`):
 - Whitespace and comment removal
@@ -86,12 +87,24 @@ No configuration is required for standard use. The following options are availab
 ```yaml
 # config/packages/asset_minifier.yaml
 asset_minifier:
-    esbuild_version: '0.28.1'  # pin to a specific esbuild version
+    esbuild_version: '0.28.2'  # pin to a specific esbuild version
     binary_path: null           # use a pre-existing binary instead of downloading
     source_maps: false          # set to true to embed inline source maps for production debugging
     minify_js: true             # set to false to skip JS minification
     minify_css: true            # set to false to skip CSS minification
+    target: null                # oldest browsers to support, e.g. 'es2020,safari14'
 ```
+
+### Browser support
+
+By default, esbuild may shorten code using the newest syntax, such as `??` in JavaScript or `inset` in CSS. If you support older browsers, set `target` to a comma-separated list of [esbuild targets](https://esbuild.github.io/api/#target). An `es` version only affects JavaScript, so add a browser version to cover CSS too:
+
+```yaml
+asset_minifier:
+    target: 'es2020,safari14'
+```
+
+Clear the cache after changing any of these options, so that already compiled assets are minified again.
 
 ### Source maps
 
@@ -103,12 +116,15 @@ Note that inline source maps increase file size. For most projects the trade-off
 
 ### When a file can't be minified
 
-If esbuild can't minify a file (for example because of a syntax error), the file is served unminified and the build continues. A warning with esbuild's error, including the file, line and column, is sent to your logger:
+If esbuild can't minify a file (for example because of a syntax error), the file is served unminified and the build continues. A warning with esbuild's error, including the file, line and column, is sent to your logger. Files that aren't valid UTF-8 are also served unminified, because esbuild would damage their special characters. Problems that don't stop minification, such as a missing `}` in CSS, are logged as warnings too:
 
 ```
 [WARNING] [AssetMinifier] esbuild could not minify
-  "assets/controllers/search_controller.js" — serving unminified.
-  …/search_controller.js:139:10: ERROR: The symbol "q" has already been declared
+  "/app/assets/controllers/search_controller.js" — serving unminified.
+  If the file itself is fine, clear the cache to try again.
+X [ERROR] The symbol "q" has already been declared
+
+    controllers/search_controller.js:139:10:
 ```
 
 ## Commands
@@ -127,7 +143,7 @@ If esbuild can't minify a file (for example because of a syntax error), the file
   run: composer install --no-dev --optimize-autoloader
 
 - name: Download esbuild
-  run: php bin/console asset-minifier:download
+  run: php bin/console asset-minifier:download --env=prod
 
 - name: Compile assets
   run: php bin/console asset-map:compile --env=prod
@@ -139,7 +155,7 @@ If esbuild can't minify a file (for example because of a syntax error), the file
 deploy:
   script:
     - composer install --no-dev --optimize-autoloader
-    - php bin/console asset-minifier:download
+    - php bin/console asset-minifier:download --env=prod
     - php bin/console asset-map:compile --env=prod
     - php bin/console cache:clear --env=prod
 ```
@@ -168,7 +184,7 @@ When `binary_path` is set, the bundle uses that binary directly and never attemp
 
 ```bash
 composer install --no-dev --optimize-autoloader
-php bin/console asset-minifier:download
+php bin/console asset-minifier:download --env=prod
 php bin/console asset-map:compile --env=prod
 php bin/console cache:clear --env=prod
 ```

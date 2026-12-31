@@ -5,12 +5,10 @@ namespace HalimJr\AssetMinifierBundle\DependencyInjection;
 use HalimJr\AssetMinifierBundle\Binary\EsbuildBinary;
 use HalimJr\AssetMinifierBundle\Command\DownloadEsbuildCommand;
 use HalimJr\AssetMinifierBundle\Compiler\EsbuildCompiler;
-use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
-use Symfony\Component\DependencyInjection\Parameter;
 use Symfony\Component\DependencyInjection\Reference;
 
 class AssetMinifierExtension extends Extension
@@ -34,11 +32,11 @@ class AssetMinifierExtension extends Extension
         $compilerDef = new Definition(EsbuildCompiler::class, [
             '$binary'      => $binaryDef,
             '$sourceMaps'  => $config['source_maps'],
-            '$debug'       => new Parameter('kernel.debug'),
             '$minifyJs'    => $config['minify_js'],
             '$minifyCss'   => $config['minify_css'],
             // Optional: apps without a "logger" service fall back to NullLogger.
             '$logger'      => new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            '$target'      => $config['target'],
         ]);
         $compilerDef->addTag('asset_mapper.compiler', ['priority' => -100]);
         $container->setDefinition(EsbuildCompiler::class, $compilerDef);
